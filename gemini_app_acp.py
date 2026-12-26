@@ -10,6 +10,7 @@ import json
 import os
 import platform
 import re
+import select
 import shutil
 import signal
 import subprocess
@@ -515,20 +516,36 @@ def handle(frame):
         send({"id": request_id, "error": {"code": -32603, "message": TEXT["bridge"].format(problem=problem)}})
 
 
-STOP_SIGNALS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+STOP_SIGNALS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)  # editors may send one instead of closing stdin
 
 
-def leave(*_):
-    for name in STOP_SIGNALS:  # a second signal must not interrupt the clean-up
+def incoming():
+    """Lines from the editor, until it closes the chat or tells the bridge to stop."""
+    wake, alarm = os.pipe()
+    os.set_blocking(alarm, False)
+    # A signal may reach any thread, so a plain read could sleep through it. The pipe always wakes this one.
+    signal.set_wakeup_fd(alarm, warn_on_full_buffer=False)
+    for name in STOP_SIGNALS:  # nothing else to do: raising here could interrupt the clean-up
         signal.signal(name, lambda *_: None)
-    sys.exit(0)
+    editor, rest = sys.stdin.fileno(), bytearray()
+    while True:
+        ready = select.select([editor, wake], [], [])[0]
+        if wake in ready:
+            return
+        data = os.read(editor, 65536)
+        if not data:
+            break
+        rest += data
+        if b"\n" in data:
+            *lines, rest = rest.split(b"\n")
+            yield from lines
+    if rest:
+        yield rest
 
 
 def serve():
-    for name in STOP_SIGNALS:  # editors may kill the bridge instead of closing stdin
-        signal.signal(name, leave)
     try:
-        for line in sys.stdin:
+        for line in incoming():
             try:
                 frame = json.loads(line)
             except ValueError:
@@ -536,7 +553,7 @@ def serve():
                 continue
             if isinstance(frame, dict):
                 handle(frame)
-    finally:  # the editor closed the chat
+    finally:
         for turn in list(running.values()):
             turn.stop()
 

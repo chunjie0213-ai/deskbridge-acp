@@ -195,6 +195,25 @@ class Answers(BridgeTest):
                 self.proc.stdin.close()
                 self.restart()
 
+    def test_signals_during_the_clean_up_do_not_interrupt_it(self):
+        self.start_answer("SLOW")
+        self.proc.stdin.close()
+        for _ in range(20):
+            for kill in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+                self.proc.send_signal(kill)
+            time.sleep(0.002)
+        self.wait_until_stopped()
+        self.proc.wait(10)  # any exit code: once the clean-up is done, a signal may end Python itself
+
+    def test_long_and_broken_lines_from_the_editor(self):
+        session, text = self.new(), "很长" * 60000  # longer than one read from the pipe
+        self.ask(session, text)
+        self.assertIn(text, self.calls()[0]["brief"])
+        self.proc.stdin.buffer.write(b"\xff not JSON\n")
+        self.proc.stdin.flush()
+        self.assertEqual(self.frames.get(timeout=15)["error"]["code"], -32700)
+        self.new()  # still works
+
     def test_editor_that_stops_reading_stops_gemini(self):
         self.start_answer("LINES")
         self.proc.stdout.close()
