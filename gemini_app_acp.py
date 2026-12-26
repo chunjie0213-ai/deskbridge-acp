@@ -22,7 +22,7 @@ import uuid
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 # Orca only starts a command called "gemini" when it reports a recent enough Gemini CLI version.
 # This value is reported only when the bridge is started through a link with that name.
 ORCA_COMPAT_VERSION = "0.68.0"
@@ -126,7 +126,8 @@ class RpcError(Exception):
 class Turn:
     """One message being answered."""
 
-    def __init__(self):
+    def __init__(self, words):
+        self.words = words  # what the bridge itself says, in the user's language
         self.proc, self.cancelled, self.lock = None, threading.Event(), threading.Lock()
 
     def start(self, command, **options):
@@ -286,10 +287,17 @@ def prompt_text(blocks):
             resource = block["resource"]
             if "text" in resource:
                 parts.append(f"Attached content ({resource.get('uri', '')}):\n{resource['text']}")
-    text = "\n\n".join(parts).strip()
-    if not text:
-        raise RpcError(-32602, TEXT["no_text"])
-    return text
+    return "\n\n".join(parts).strip()
+
+
+def words_for(session, blocks):
+    """Chinese for a user who writes Chinese. LANG cannot tell: macOS makes it C.UTF-8 when nothing else sets it."""
+    if os.environ.get("GEMINI_APP_ACP_LANG"):
+        return TEXT
+    typed = "".join(block["text"] for block in blocks if block.get("type") == "text")  # not the attached files
+    if re.search("[\u3040-\u30ff]", typed):  # kana: Japanese uses Chinese characters as well
+        return TEXT
+    return CHINESE if session.get("chinese") or re.search("[\u4e00-\u9fff]", typed) else TEXT
 
 
 def recap(session):
@@ -320,7 +328,7 @@ def run(session, brief, conv_id, turn):
             if not proc:
                 return STOPPED, "", "", {}
             try:
-                shown, task = stream(session["id"], proc, since)
+                shown, task = stream(session["id"], proc, since, turn.words)
             finally:  # an answer that nobody can read any more, for example because the editor crashed
                 if proc.poll() is None:
                     turn.stop()
@@ -328,7 +336,7 @@ def run(session, brief, conv_id, turn):
             return proc.returncode, shown.strip(), err.read().strip(), task
 
 
-def stream(session_id, proc, since):
+def stream(session_id, proc, since, words):
     shown, task, finished = "", {}, False
     while not finished:
         finished = proc.poll() is not None
@@ -342,7 +350,7 @@ def stream(session_id, proc, since):
             say(session_id, text[len(shown):])
             shown = text
         elif finished and text.strip() and text.strip() != shown.strip():  # Gemini rewrote text that is already on screen
-            say(session_id, f"\n\n---\n\n**{TEXT['final']}**\n\n{text}")
+            say(session_id, f"\n\n---\n\n**{words['final']}**\n\n{text}")
             shown = text
         if not finished:
             time.sleep(POLL)
@@ -376,23 +384,23 @@ def answer_prompt(session, text, turn):
     return conv_id, result
 
 
-def failure_reason(session, code, error, task):
+def failure_reason(words, session, code, error, task):
     if STILL_WORKING in error:
-        return TEXT["still_working"]
+        return words["still_working"]
     if code in NOT_SENT and (MAYBE_SENT.search(error) or task.get("conv_id") or task.get("dispatched_at")):
-        return TEXT["maybe_sent"]
+        return words["maybe_sent"]
     if code == NO_PERMISSION:
-        return TEXT["permission"]
+        return words["permission"]
     if code == NO_SLOT and not folder_linked(session["cwd"]):
-        return TEXT["folder"]
-    return (error.splitlines() or [TEXT["no_reason"]])[-1][:400]
+        return words["folder"]
+    return (error.splitlines() or [words["no_reason"]])[-1][:400]
 
 
 def prompt(request_id, session_id, text, turn):
     call = {"toolCallId": f"gemini-app-{uuid.uuid4().hex[:8]}"}
-    status, reply = "failed", {}
+    status, reply, words = "failed", {}, turn.words
     try:
-        update(session_id, "tool_call", **call, title=TEXT["working"], kind="other", status="in_progress")
+        update(session_id, "tool_call", **call, title=words["working"], kind="other", status="in_progress")
         session = load(session_id)
         conv_id, (code, answer, error, task) = answer_prompt(session, text, turn)
         if turn.cancelled.is_set():
@@ -400,11 +408,11 @@ def prompt(request_id, session_id, text, turn):
         elif code and not answer:
             if learn_models(error):
                 update(session_id, "config_option_update", configOptions=config_options(load(session_id)))
-            message = TEXT["failed"].format(code=code, reason=failure_reason(session, code, error, task))
+            message = words["failed"].format(code=code, reason=failure_reason(words, session, code, error, task))
             reply = {"error": {"code": -32603, "message": message}}  # -32000 would mean "sign in" in ACP
         else:
             if code:
-                say(session_id, "\n\n> " + TEXT["partial"].format(code=code))
+                say(session_id, "\n\n> " + words["partial"].format(code=code))
             status = "completed" if not code else "failed"
             reply = {"result": {"stopReason": "end_turn"}}
         if answer or not code:
@@ -413,13 +421,14 @@ def prompt(request_id, session_id, text, turn):
                 session["model"], session["picked"] = latest["model"], latest.get("picked", True)
                 session["messages"] += [{"role": "user", "text": text}, {"role": "agent", "text": answer}]
                 session["conv_id"], session["last_ts"] = task.get("conv_id") or conv_id, time.time()
+                session["chinese"] = words is CHINESE
                 save(session)
     except FileNotFoundError as problem:
         missing = str(problem.filename) == RUNNER
-        message = TEXT["no_runner"].format(path=RUNNER) if missing else TEXT["bridge"].format(problem=problem)
+        message = words["no_runner"].format(path=RUNNER) if missing else words["bridge"].format(problem=problem)
         reply = {"error": {"code": -32603, "message": message}}
     except Exception as problem:  # always answer, or the chat spins forever
-        reply = {"error": {"code": -32603, "message": TEXT["bridge"].format(problem=problem)}}
+        reply = {"error": {"code": -32603, "message": words["bridge"].format(problem=problem)}}
     finally:
         running.pop(session_id, None)
         with contextlib.suppress(BrokenPipeError):  # the editor is gone
@@ -483,12 +492,14 @@ METHODS = {
 
 
 def start_prompt(request_id, params):
-    session_id = params["sessionId"]
-    load(session_id)
-    text = prompt_text(params["prompt"])
+    session_id, blocks = params["sessionId"], params["prompt"]
+    session, text = load(session_id), prompt_text(blocks)
+    words = words_for(session, blocks)
+    if not text:
+        raise RpcError(-32602, words["no_text"])
     if session_id in running:
-        raise RpcError(-32600, TEXT["busy"])
-    turn = running[session_id] = Turn()
+        raise RpcError(-32600, words["busy"])
+    turn = running[session_id] = Turn(words)
     threading.Thread(target=prompt, args=(request_id, session_id, text, turn)).start()
 
 

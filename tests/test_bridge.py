@@ -392,6 +392,33 @@ class Problems(BridgeTest):
         self.restart(GEMINI_APP_ACP_LANG="zh-CN")
         self.assertIn("关联的文件夹", self.error(self.new(), "NOFOLDER"))
 
+    def title(self):
+        return [u["title"] for u in self.updates if u["sessionUpdate"] == "tool_call"][-1]
+
+    def test_messages_follow_the_language_the_user_writes(self):
+        self.ask(self.new(), "你好")
+        self.assertEqual(self.title(), "Gemini app is working")  # GEMINI_APP_ACP_LANG=en decides
+        self.restart(GEMINI_APP_ACP_LANG="", LC_ALL="", LC_MESSAGES="", LANG="C.UTF-8")
+        chinese, english = self.new(), self.new()
+        busy = {"sessionId": chinese, "prompt": [{"type": "text", "text": "再来"}]}
+        self.ask(chinese, "帮我看这个错误: File not found", during=lambda: self.write(id=77, method="session/prompt", params=busy))
+        self.assertEqual(self.title(), "Gemini App 正在处理")
+        self.assertEqual(self.others[77]["error"]["message"], "上一条还在处理")
+        self.restart()  # the chat remembers it, so a short reply does not switch back
+        self.ask(chinese, "ok")
+        self.assertEqual(self.title(), "Gemini App 正在处理")
+        self.assertIn("没有文字", self.call("session/prompt", {"sessionId": chinese, "prompt": []})[0]["error"]["message"])
+        attached = {"type": "resource", "resource": {"uri": "file:///tmp/c", "text": "附件"}}
+        for blocks in ([{"type": "text", "text": "hello"}], [{"type": "text", "text": "translate"}, attached],
+                       [{"type": "text", "text": "日本語でお願いします"}]):
+            with self.subTest(blocks):
+                self.call("session/prompt", {"sessionId": english, "prompt": blocks})
+                self.assertEqual(self.title(), "Gemini app is working")
+        self.ask(english, "確認")  # could be Chinese, but the next message shows that it was not
+        self.ask(english, "確認してください")
+        self.assertEqual(self.title(), "Gemini app is working")
+        self.assertIn("关联的文件夹", self.error(english, "NOFOLDER 怎么办"))
+
     def test_protocol_errors(self):
         for session in ("../x", "unknown"):
             reply = self.call("session/load", {"sessionId": session, "cwd": "/tmp", "mcpServers": []})[0]

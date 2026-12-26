@@ -38,6 +38,8 @@ Orca / Zed / JetBrains  ──ACP──▶  gemini-app-acp  ──▶  GeminiDoc
    uv tool install git+https://github.com/chunjie0213-ai/gemini-app-acp
    ```
 
+   以后要更新，运行 `uv tool upgrade gemini-app-acp`。
+
 4. 检查环境，这一步不会给 Gemini 发消息：
 
    ```bash

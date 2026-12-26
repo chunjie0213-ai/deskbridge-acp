@@ -40,6 +40,8 @@ One Python file, standard library only.
    uv tool install git+https://github.com/chunjie0213-ai/gemini-app-acp
    ```
 
+   To update it later, run `uv tool upgrade gemini-app-acp`.
+
 4. Check the setup. This sends nothing to Gemini:
 
    ```bash
@@ -127,7 +129,7 @@ Set these as environment variables, for example in `env` in the editor's setting
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `GEMINI_APP_ACP_LANG` | from `LANG` | Language of the bridge's own messages: `en` or `zh` |
+| `GEMINI_APP_ACP_LANG` | Chinese if you write in Chinese, otherwise from `LANG` | Language of the bridge's own messages: `en` or `zh` |
 | `GEMINI_APP_ACP_TIMEOUT_MIN` | `60` | Longest time for one task, in minutes |
 | `GEMINI_APP_ACP_STATE_DIR` | `~/.local/state/gemini-app-acp` | Where chats are saved |
 | `GEMINI_APP_RUN_BIN` | found automatically | Path to GeminiDock's `gemini-app-run` |
