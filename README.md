@@ -14,7 +14,9 @@ Orca / Zed / JetBrains  ──ACP──▶  deskbridge-acp  ──▶  GeminiDoc
 
 ## What it does
 
-- Streams the answer while Gemini writes it.
+- Streams the answer while Gemini writes it, and shows what Gemini is doing while you wait.
+- Accepts images and other files that you attach.
+- Works while the Gemini app is closed or has no open window. The app then starts by itself.
 - Keeps one Gemini conversation per chat, so follow-up questions have context. If that conversation is gone, it starts a new one and passes the recent history along.
 - Lets you switch between the Task models from the editor, if your GeminiDock version can do it (see [Limits](#limits)).
 - Stops Gemini when you press stop or close the editor.
@@ -108,20 +110,22 @@ Then choose Gemini in a new chat. Under this name the bridge reports version 0.6
 ## Before you use it
 
 - **Gemini can run commands without asking you.** While a task runs, GeminiDock presses Allow on Gemini's "Run …?" prompts. The bridge asks Gemini to stay inside the project folder and not to commit, push, delete files or read secrets, but that is an instruction, not a sandbox. Use it on projects under version control, and not on code you do not trust.
-- **Every message leaves files in your project.** GeminiDock writes the task and the answer to `.gemini-task/` in the project folder. Add `.gemini-task/` to your `.gitignore` before the first message, or you may commit your chats.
+- **Every message leaves files in your project.** GeminiDock writes the task and the answer to `.gemini-task/` in the project folder. Images and files from outside the project that you attach are copied there too, because Gemini may only read files inside the project. Files with a hidden part in their path, such as `.env` or `~/.ssh/id_rsa`, are never copied. Add `.gemini-task/` to your `.gitignore` before the first message, or you may commit your chats.
 - Chats are also saved in `~/.local/state/deskbridge-acp`, readable only by you, and stay in the Gemini app like any other conversation. To remove a chat, delete it in all three places.
 - The bridge itself makes no network requests. Your messages go to Google through the Gemini app, as if you had typed them there.
 - This is an unofficial project, not connected to Google. It automates an app that was not made for automation, so an app update can break it. Check that this use fits the terms of your Google plan.
 
 ## Limits
 
-- No images. Gemini's Task mode has no reasoning effort setting either.
+- Gemini cannot open files outside the project unless you attach them. If it still asks for a permission in its own window, the bridge gives up after about two minutes and tells you in the chat.
+- Gemini's Task mode has no reasoning effort setting.
 - MCP servers from the editor are not passed on. Set them up in the Gemini app.
 - One task can run for 60 minutes. Change this with `DESKBRIDGE_ACP_TIMEOUT_MIN`.
 - The Mac must be unlocked while Gemini starts a task.
 - The first message of a chat starts slowly. With GeminiDock 1.4.5 and a long list of old Gemini conversations it took about 100 seconds before Gemini began. Follow-up messages took about 40 seconds.
 - Switching models needs a GeminiDock version that supports your app's language. With the app in English, GeminiDock 1.4.5 cannot switch yet ([fix proposed](https://github.com/hejingzhouai/geminidock/pull/23)). Chats work normally as long as you do not pick a model.
 - GeminiDock 1.4.5 may put a new chat into an idle Gemini conversation instead of opening a fresh one.
+- When GeminiDock 1.4.5 has to start the Gemini app or open its window again, Gemini comes to the front.
 
 ## Settings
 
@@ -136,7 +140,9 @@ Set these as environment variables, for example in `env` in the editor's setting
 
 ## Help and contributing
 
-Run `deskbridge-acp doctor` first, then [open an issue](https://github.com/chunjie0213-ai/deskbridge-acp/issues) with its output. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the tests, which need neither the Gemini app nor any quota.
+If messages start more slowly than they used to, quit the Gemini app. The next message opens it again. The app gets slow when it has loaded many old conversations into its sidebar.
+
+For anything else, run `deskbridge-acp doctor` first, then [open an issue](https://github.com/chunjie0213-ai/deskbridge-acp/issues) with its output. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the tests, which need neither the Gemini app nor any quota.
 
 ## License
 

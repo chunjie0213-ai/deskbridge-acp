@@ -2,10 +2,12 @@
 
     python3 -m unittest discover -s tests
 """
+import base64
 import contextlib
 import json
 import os
 import queue
+import re
 import signal
 import stat
 import subprocess
@@ -45,7 +47,7 @@ class BridgeTest(unittest.TestCase):
         self.env.update(env)
         self.proc = subprocess.Popen([sys.executable, str(BRIDGE), "--acp", "--approval-mode", "default"],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", env=self.env)
-        self.frames, self.last_id, self.updates, self.others = queue.Queue(), 0, [], {}
+        self.frames, self.last_id, self.updates, self.others, self.notes = queue.Queue(), 0, [], {}, ""
         threading.Thread(target=self.read, args=(self.proc.stdout, self.frames), daemon=True).start()
         self.info = self.call("initialize", {"protocolVersion": 1})[0]["result"]
         self.assertEqual(self.info["protocolVersion"], 1)
@@ -84,14 +86,16 @@ class BridgeTest(unittest.TestCase):
                 continue
             update = frame["params"]["update"]
             self.updates.append(update)
+            if update["sessionUpdate"] == "agent_thought_chunk":
+                self.notes += update["content"]["text"]
             if update["sessionUpdate"].endswith("message_chunk"):
                 text += update["content"]["text"]
                 if during:
                     during()
                     during = None
 
-    def new(self):
-        return self.call("session/new", {"cwd": "/tmp", "mcpServers": []})[0]["result"]["sessionId"]
+    def new(self, folder="/tmp"):
+        return self.call("session/new", {"cwd": str(folder), "mcpServers": []})[0]["result"]["sessionId"]
 
     def ask(self, session, text, **more):
         return self.call("session/prompt", {"sessionId": session, "prompt": [{"type": "text", "text": text}]}, **more)
@@ -138,11 +142,11 @@ class Answers(BridgeTest):
         self.assertEqual(self.ask(self.new(), "MARKER")[1].strip(), "first")
         self.assertEqual(self.ask(self.new(), "VANISH")[1].strip(), "first")
 
-    def test_message_without_text_is_refused(self):
+    def test_empty_message_is_refused(self):
         session = self.new()
         image = {"type": "image", "mimeType": "image/png", "data": ""}
         blob = {"type": "resource", "resource": {"uri": "file:///tmp/a.bin", "blob": ""}}
-        for blocks in ([], [image], [blob], "hello", ["hello"], [{"type": "text"}]):
+        for blocks in ([], [image], [blob], "hello", ["hello"], [{"type": "text"}], [{**image, "data": "a"}]):
             with self.subTest(blocks):
                 reply = self.call("session/prompt", {"sessionId": session, "prompt": blocks})[0]
                 self.assertEqual(reply["error"]["code"], -32602)
@@ -227,6 +231,81 @@ class Answers(BridgeTest):
         self.assertEqual(len(self.calls()), 1)
 
 
+class Waiting(BridgeTest):
+    def test_user_sees_what_gemini_is_doing(self):
+        text = self.ask(self.new(), "STEPS")[1]  # a note that comes after the first words would split the answer
+        self.assertRegex(self.notes, r"\AGemini started after \d+ s\.\nread the code\nchange the button\nrun the tests\n\Z")
+        self.assertEqual(text, "first\nsecond DONE is not the end")
+
+    def test_user_sees_that_gemini_is_still_working(self):
+        self.restart(DESKBRIDGE_ACP_NOTE_EVERY="0.3")
+        self.ask(self.new(), "QUIET")
+        self.assertIn("min: Gemini is still working.\n", self.notes)
+        self.assertLess(self.notes.count("still working"), 5)
+
+
+class Attachments(BridgeTest):
+    """Gemini asks for access to files outside the project in its own window, so they are copied into the project."""
+
+    def setUp(self):
+        super().setUp()
+        self.project, self.outside = self.root / "project", self.root / "my files"
+        self.project.mkdir()
+        self.outside.mkdir()
+        self.copies = Path(os.path.realpath(self.project)) / ".gemini-task/attachments"
+
+    def file(self, path, content="content"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def brief(self, *blocks):
+        reply = self.call("session/prompt", {"sessionId": self.new(self.project), "prompt": list(blocks)})[0]
+        self.assertIn("result", reply)
+        return self.calls()[-1]["brief"].split("## Request\n")[1].strip()
+
+    def test_images_and_binary_files_are_saved_in_the_project(self):
+        self.assertTrue(self.info["agentCapabilities"]["promptCapabilities"]["image"])
+        data = {"image.png": b"\x89PNG\n", "image.svg": b"<svg/>", "a b.pdf": b"%PDF"}
+        encoded = {name: base64.b64encode(content).decode() for name, content in data.items()}
+        brief = self.brief({"type": "image", "mimeType": "image/png", "data": encoded["image.png"]},
+                           {"type": "image", "mimeType": "image/svg+xml", "data": encoded["image.svg"]},
+                           {"type": "resource", "resource": {"uri": "file:///x/a%20b.pdf", "blob": encoded["a b.pdf"]}},
+                           {"type": "text", "text": "what is this?"})
+        *files, question = brief.split("\n\n")
+        self.assertEqual(question, "what is this?")
+        for line, (name, content) in zip(files, data.items()):
+            path = Path(line[len("File: "):])
+            self.assertEqual((path.name, path.parent.parent, path.read_bytes()), (name, self.copies, content))
+
+    def test_files_from_elsewhere_are_copied(self):
+        image, notes = self.file(self.outside / "a b.png", "picture"), self.file(self.root / "notes.txt", "notes")
+        quote = self.file(self.root / 'a"b.txt', "quote")
+        brief = self.brief({"type": "text", "text": f"@\"{image}\" 看这个@{notes}，谢谢 @{notes}. @'{quote}'"},
+                           {"type": "resource_link", "name": "a b", "uri": image.as_uri()})
+        copy = r'@"([^@]+/{})"'.format
+        found = re.fullmatch(f"{copy('a b.png')} 看这个{copy('notes.txt')}，谢谢 {copy('notes.txt')}\\. {copy('a.b.txt')}\n\n"
+                             "File: (.+/a b.png)", brief)
+        self.assertEqual([Path(path).read_text() for path in found.groups()], ["picture", "notes", "notes", "quote", "picture"])
+        self.assertEqual({Path(path).parent.parent for path in found.groups()}, {self.copies})
+
+    def test_everything_else_stays_as_it_is(self):
+        inside, secret = self.file(self.project / "src/a.ts"), self.file(self.root / ".ssh/key")
+        (self.outside / "innocent").symlink_to(secret)
+        other = self.file(self.root / "other.txt")
+        texts = [f'@"{inside}"', f"@{secret}", f'@"{self.outside / "innocent"}"', f'@"{self.outside}"', "@/no/such/file",
+                 f'import x from "@{other}"', f"me@{other}", f"curl -F f=@{other}", "@src/a.ts"]
+        self.assertEqual(self.brief(*({"type": "text", "text": text} for text in texts)), "\n\n".join(texts))
+        self.assertFalse(self.copies.exists())
+
+    def test_problem_with_a_copy_is_reported(self):
+        self.file(self.project / ".gemini-task")  # a file where the folder should be
+        image = {"type": "image", "mimeType": "image/png", "data": "aGk="}
+        reply = self.call("session/prompt", {"sessionId": self.new(self.project), "prompt": [image]})[0]
+        self.assertIn(".gemini-task", reply["error"]["message"])
+        self.assertEqual(self.calls(), [])
+
+
 class Conversations(BridgeTest):
     def test_followup_stays_in_the_conversation_until_another_task_used_it(self):
         session = self.new()
@@ -255,6 +334,13 @@ class Conversations(BridgeTest):
         self.assertIn("result", self.ask(session, "GONE")[0])
         self.assertIn("User: one", self.calls()[-1]["brief"])
         self.assertEqual(len(self.calls()), 3)  # no waiting for a conversation that does not exist
+
+    def test_conversation_that_waits_for_a_permission_is_left(self):
+        session = self.new()
+        self.ask(session, "one")
+        self.assertIn("result", self.ask(session, "ASKED")[0])
+        self.assertIn("User: one", self.calls()[-1]["brief"])
+        self.assertEqual([bool(call["conv"]) for call in self.calls()], [False, True, False])
 
     def test_no_second_task_while_the_conversation_is_still_working(self):
         session = self.new()
@@ -354,6 +440,23 @@ class Models(BridgeTest):
         self.assertEqual(self.models(shown[0])[1], ["Neon", "Helium", "Argon"])
         self.assertEqual(self.models(self.pick(session, "Argon")["result"]), ("Argon", ["Neon", "Helium", "Argon"]))
 
+    def test_model_that_the_app_really_used_is_shown(self):
+        def used(label, session):
+            self.restart(FAKE_MODEL="", FAKE_USED_MODEL=label)
+            session = session or self.new()
+            self.ask(session, "hello")
+            told = [self.models(u)[0] for u in self.updates if u["sessionUpdate"] == "config_option_update"]
+            self.restart()
+            loaded = self.call("session/load", {"sessionId": session, "cwd": "/tmp", "mcpServers": []})[0]["result"]
+            return session, told, self.models(loaded)[0]
+
+        session, told, loaded = used("Helium, Choose model", "")
+        self.assertEqual((told, loaded), (["Helium"], "Helium"))
+        self.assertEqual(used("Auto", session)[1:], ([], "Helium"))
+        self.assertEqual([call["model"] for call in self.calls()], ["", ""])  # it is not the user's choice
+        self.pick(session, "Neon")
+        self.assertEqual(used("Helium", session)[1:], ([], "Neon"))
+
     def test_unknown_app_model_falls_back_to_neon(self):
         for label in ("Auto", "Neonate", ""):
             with self.subTest(label):
@@ -370,6 +473,10 @@ class Problems(BridgeTest):
     def test_missing_permission_says_what_to_do(self):
         self.assertIn("Accessibility", self.error(self.new(), "NOPERMISSION"))
 
+    def test_locked_mac_says_what_to_do(self):
+        self.assertIn("Unlock it", self.error(self.new(), "PASSWORD"))
+        self.assertEqual(len(self.calls()), 1)
+
     def test_repeated_failure_shows_the_real_reason(self):
         self.assertIn("no slot", self.error(self.new(), "MISMATCH"))
         self.assertEqual(len(self.calls()), 2)
@@ -381,8 +488,14 @@ class Problems(BridgeTest):
         self.assertIn("timed out", self.error(session, "LOST"))
         self.assertIn("may have been sent", self.error(session, "HELPER"))
         self.assertIn("may have been sent", self.error(session, "HALFWAY"))
-        self.assertIn("waiting for someone to confirm", self.error(session, "CONFIRM"))
+        self.assertIn("Attach that file", self.error(session, "CONFIRM"))
         self.assertEqual(len(self.calls()), 6)
+
+    def test_nobody_has_to_answer_in_the_gemini_app(self):
+        self.assertRegex(self.ask(self.new(), "BLOCKED")[1], r"first\s+> .+ may be incomplete\. .+ Attach that file")
+        self.restart(GEMINI_APP_RUN_NEEDS_ATTENTION_SEC="900")
+        self.ask(self.new(), "hello")
+        self.assertEqual([call["patience"] for call in self.calls()], ["60", "900"])
 
     def test_missing_geminidock_is_explained(self):
         self.restart(GEMINI_APP_RUN_BIN=str(self.root / "nowhere"))
@@ -407,7 +520,7 @@ class Problems(BridgeTest):
         self.restart()  # the chat remembers it, so a short reply does not switch back
         self.ask(chinese, "ok")
         self.assertEqual(self.title(), "Gemini App 正在处理")
-        self.assertIn("没有文字", self.call("session/prompt", {"sessionId": chinese, "prompt": []})[0]["error"]["message"])
+        self.assertIn("消息是空的", self.call("session/prompt", {"sessionId": chinese, "prompt": []})[0]["error"]["message"])
         attached = {"type": "resource", "resource": {"uri": "file:///tmp/c", "text": "附件"}}
         for blocks in ([{"type": "text", "text": "hello"}], [{"type": "text", "text": "translate"}, attached],
                        [{"type": "text", "text": "日本語でお願いします"}]):

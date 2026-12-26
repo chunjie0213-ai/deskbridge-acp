@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 - 2026-12-26
+
+- You can attach images and other files. What is not in the project is copied to `.gemini-task/attachments/`. Before, the Gemini app asked for access to the other folder in its own window, and the chat waited for an answer that nobody could see.
+- If Gemini still asks for a permission, the task ends after about two minutes, not five or more, and the chat says what to do.
+- While you wait, the chat shows when Gemini started and what it is doing.
+- The chat shows the model that Gemini really used. Before, it could show Neon while the app was set to Helium.
+- When the Mac is locked, the chat says so in one sentence instead of a long technical message.
+
 ## 0.2.0 - 2026-12-26
 
 The project is now called `deskbridge-acp`. It was `gemini-app-acp`, but Google asks other projects not to put its product names in their own. It works the same as before.

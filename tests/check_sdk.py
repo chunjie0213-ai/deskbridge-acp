@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 import acp
-from acp.schema import TextContentBlock
+from acp.schema import ImageContentBlock, TextContentBlock
 
 HERE = Path(__file__).resolve().parent
 problems = []
@@ -56,6 +56,12 @@ async def check(folder):
         assert (await ask("hello")).stop_reason == "end_turn"
         assert editor.text == "first\nsecond DONE is not the end", editor.text
         assert editor.kinds[0] == "tool_call" and editor.kinds[-1] == "tool_call_update", editor.kinds
+
+        assert info.agent_capabilities.prompt_capabilities.image
+        image = ImageContentBlock(type="image", data="aGk=", mime_type="image/png")
+        assert (await agent.prompt(session_id=session.session_id, prompt=[image])).stop_reason == "end_turn"
+        await ask("STEPS")
+        assert "agent_thought_chunk" in editor.kinds, editor.kinds
 
         slow = asyncio.create_task(ask("SLOW"))
         await asyncio.sleep(1)
