@@ -16,7 +16,7 @@ The second command talks to the bridge with the official ACP SDK and fails when 
 ## Pull requests
 
 - Fix one thing at a time, and add a test that fails without your fix.
-- Keep `gemini_app_acp.py` a single file with no dependencies that runs on Python 3.9.
+- Keep `deskbridge_acp.py` a single file with no dependencies that runs on Python 3.9.
 - Say in the pull request whether you tried it with the real app, and in which editor.
 - Keep the rule that a message is never sent twice unless it is certain that Gemini did not get it.
 

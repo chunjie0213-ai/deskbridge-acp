@@ -3,8 +3,8 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "gemini-app-acp"
-description = "Use the Gemini desktop app on macOS as a coding agent in any ACP editor (Orca, Zed, JetBrains)"
+name = "deskbridge-acp"
+description = "Unofficial bridge that lets ACP editors (Orca, Zed, JetBrains) use the Gemini desktop app on macOS"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -20,15 +20,15 @@ classifiers = [
 dynamic = ["version"]
 
 [project.urls]
-Homepage = "https://github.com/chunjie0213-ai/gemini-app-acp"
-Issues = "https://github.com/chunjie0213-ai/gemini-app-acp/issues"
-Changelog = "https://github.com/chunjie0213-ai/gemini-app-acp/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/chunjie0213-ai/deskbridge-acp"
+Issues = "https://github.com/chunjie0213-ai/deskbridge-acp/issues"
+Changelog = "https://github.com/chunjie0213-ai/deskbridge-acp/blob/main/CHANGELOG.md"
 
 [project.scripts]
-gemini-app-acp = "gemini_app_acp:main"
+deskbridge-acp = "deskbridge_acp:main"
 
 [tool.setuptools]
-py-modules = ["gemini_app_acp"]
+py-modules = ["deskbridge_acp"]
 
 [tool.setuptools.dynamic]
-version = { attr = "gemini_app_acp.__version__" }
+version = { attr = "deskbridge_acp.__version__" }

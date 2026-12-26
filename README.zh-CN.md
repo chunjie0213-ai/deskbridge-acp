@@ -1,4 +1,4 @@
-# gemini-app-acp
+# deskbridge-acp
 
 [English](README.md) | 简体中文
 
@@ -7,7 +7,7 @@
 编辑器通过 [Agent Client Protocol](https://agentclientprotocol.com)（ACP）和这个小桥接程序通信。它把每条消息作为一个任务交给 Gemini App，再把回答实时送回聊天。用的是你已经登录的 App：不需要 API key，不读 Cookie，不走代理。
 
 ```text
-Orca / Zed / JetBrains  ──ACP──▶  gemini-app-acp  ──▶  GeminiDock  ──▶  Gemini.app
+Orca / Zed / JetBrains  ──ACP──▶  deskbridge-acp  ──▶  GeminiDock  ──▶  Gemini.app
 ```
 
 ## 功能
@@ -35,27 +35,27 @@ Orca / Zed / JetBrains  ──ACP──▶  gemini-app-acp  ──▶  GeminiDoc
 3. 用 [uv](https://docs.astral.sh/uv/) 或 pipx 安装：
 
    ```bash
-   uv tool install git+https://github.com/chunjie0213-ai/gemini-app-acp
+   uv tool install git+https://github.com/chunjie0213-ai/deskbridge-acp
    ```
 
-   以后要更新，运行 `uv tool upgrade gemini-app-acp`。
+   以后要更新，运行 `uv tool upgrade deskbridge-acp`。
 
 4. 检查环境，这一步不会给 Gemini 发消息：
 
    ```bash
-   gemini-app-acp doctor ~/你的项目路径
+   deskbridge-acp doctor ~/你的项目路径
    ```
 
    每一行都应该是 `ok`。出现 `FAIL` 时，下一行会告诉你怎么解决。
 
 ## 连接编辑器
 
-Zed 和 JetBrains 的配置见[英文说明](README.md#connect-your-editor)。编辑器通常读不到终端的 `PATH`，请填 `which gemini-app-acp` 显示的完整路径。
+Zed 和 JetBrains 的配置见[英文说明](README.md#connect-your-editor)。编辑器通常读不到终端的 `PATH`，请填 `which deskbridge-acp` 显示的完整路径。
 
 Orca 会找名叫 `gemini` 的命令。如果你**不用** Gemini CLI，可以把这个名字指向桥接程序：
 
 ```bash
-ln -s "$(which gemini-app-acp)" ~/.local/bin/gemini
+ln -s "$(which deskbridge-acp)" ~/.local/bin/gemini
 ```
 
 然后在新聊天里选 Gemini。用这个名字启动时，它会报版本 0.68.0，因为 Orca 要求 Gemini CLI 不低于某个版本。以后要装真正的 Gemini CLI，先删掉这个链接。
@@ -66,7 +66,7 @@ ln -s "$(which gemini-app-acp)" ~/.local/bin/gemini
 
 - **Gemini 可以不问你就运行命令。** 任务进行时，GeminiDock 会自动按下「要运行 … 吗？」的允许。桥接程序会要求 Gemini 只改项目文件夹，不 commit、不 push、不删文件、不读密钥，但这只是要求，不是沙箱。请用在有版本控制的项目上，不要用在不信任的代码上。
 - **每条消息都会在你的项目里留下文件。** GeminiDock 会把任务和回答写进项目文件夹的 `.gemini-task/`。发第一条消息前，请先把 `.gemini-task/` 加进 `.gitignore`，否则可能把聊天内容一起 commit。
-- 聊天记录也存在本机的 `~/.local/state/gemini-app-acp`（只有你自己能读），并且和其他对话一样留在 Gemini App 里。要彻底删掉一个聊天，三个地方都要删。
+- 聊天记录也存在本机的 `~/.local/state/deskbridge-acp`（只有你自己能读），并且和其他对话一样留在 Gemini App 里。要彻底删掉一个聊天，三个地方都要删。
 - 桥接程序本身不联网。你的消息会经 Gemini App 发给 Google，和你自己在 App 里输入一样。
 - 这是非官方项目，与 Google 无关。它自动操作一个不是为自动化设计的 App，App 更新后可能失效。请自行确认这种用法符合你的 Google 方案条款。
 
@@ -74,7 +74,7 @@ ln -s "$(which gemini-app-acp)" ~/.local/bin/gemini
 
 - 不能传图片，任务模式也没有思考强度。
 - 不会把编辑器里的 MCP 服务器传给 Gemini，请在 Gemini App 里设置。
-- 一个任务最多跑 60 分钟，可用 `GEMINI_APP_ACP_TIMEOUT_MIN` 调整。
+- 一个任务最多跑 60 分钟，可用 `DESKBRIDGE_ACP_TIMEOUT_MIN` 调整。
 - Gemini 开始任务时，Mac 不能锁屏。
 - 新聊天的第一条消息开始得比较慢。用 GeminiDock 1.4.5、而且 Gemini 里有很多旧对话时，实测要等约 100 秒才开始；追问约 40 秒。
 - App 是英文界面时，GeminiDock 1.4.5 还不能切换模型（[修复已提交](https://github.com/hejingzhouai/geminidock/pull/23)）。不手动选模型就能正常聊天。
@@ -84,4 +84,4 @@ ln -s "$(which gemini-app-acp)" ~/.local/bin/gemini
 
 ## 许可证
 
-[MIT](LICENSE)
+[MIT](LICENSE)。Gemini 是 Google LLC 的商标。

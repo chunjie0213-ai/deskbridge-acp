@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BRIDGE = HERE.parent / "gemini_app_acp.py"
+BRIDGE = HERE.parent / "deskbridge_acp.py"
 
 
 class BridgeTest(unittest.TestCase):
@@ -32,8 +32,8 @@ class BridgeTest(unittest.TestCase):
         runner.chmod(0o755)
         self.sessions = self.root / "sessions"
         self.env = {**os.environ, "GEMINI_APP_RUN_BIN": str(runner), "GEMINI_APP_RUN_STATE_DIR": str(self.state),
-                    "GEMINI_APP_ACP_STATE_DIR": str(self.sessions), "GEMINI_APP_ACP_POLL": "0.05",
-                    "GEMINI_APP_ACP_BUSY_WAIT": "0.1", "GEMINI_APP_ACP_LANG": "en"}
+                    "DESKBRIDGE_ACP_STATE_DIR": str(self.sessions), "DESKBRIDGE_ACP_POLL": "0.05",
+                    "DESKBRIDGE_ACP_BUSY_WAIT": "0.1", "DESKBRIDGE_ACP_LANG": "en"}
         self.proc = None
         self.start()
 
@@ -150,7 +150,7 @@ class Answers(BridgeTest):
 
     def test_task_records_of_other_users_are_ignored(self):
         self.ask(self.new(), "hello")
-        code = ("import gemini_app_acp as bridge, os; print(len(list(bridge.tasks()))); me = os.getuid(); "
+        code = ("import deskbridge_acp as bridge, os; print(len(list(bridge.tasks()))); me = os.getuid(); "
                 "os.getuid = lambda: me + 1; print(len(list(bridge.tasks())))")
         result = subprocess.run([sys.executable, "-c", code], cwd=BRIDGE.parent, capture_output=True, text=True, env=self.env)
         self.assertEqual(result.stdout.split(), ["1", "0"], result.stderr)
@@ -274,7 +274,7 @@ class Conversations(BridgeTest):
         self.assertIn("User: one", self.calls()[1]["brief"])
 
     def test_cancel_while_waiting_starts_nothing_new(self):
-        self.restart(GEMINI_APP_ACP_BUSY_WAIT="8")
+        self.restart(DESKBRIDGE_ACP_BUSY_WAIT="8")
         session = self.new()
         self.ask(session, "one")
         started = time.time()
@@ -326,7 +326,7 @@ class Models(BridgeTest):
     def test_saving_at_the_same_time_loses_nothing(self):
         code = """if True:
             import threading
-            import gemini_app_acp as bridge
+            import deskbridge_acp as bridge
             bridge.save({"id": "s", "model": "Neon", "messages": []})
             def add():
                 for _ in range(50):
@@ -389,7 +389,7 @@ class Problems(BridgeTest):
         self.assertIn("GeminiDock is not installed", self.error(self.new(), "hello"))
 
     def test_messages_in_chinese(self):
-        self.restart(GEMINI_APP_ACP_LANG="zh-CN")
+        self.restart(DESKBRIDGE_ACP_LANG="zh-CN")
         self.assertIn("关联的文件夹", self.error(self.new(), "NOFOLDER"))
 
     def title(self):
@@ -397,8 +397,8 @@ class Problems(BridgeTest):
 
     def test_messages_follow_the_language_the_user_writes(self):
         self.ask(self.new(), "你好")
-        self.assertEqual(self.title(), "Gemini app is working")  # GEMINI_APP_ACP_LANG=en decides
-        self.restart(GEMINI_APP_ACP_LANG="", LC_ALL="", LC_MESSAGES="", LANG="C.UTF-8")
+        self.assertEqual(self.title(), "Gemini app is working")  # DESKBRIDGE_ACP_LANG=en decides
+        self.restart(DESKBRIDGE_ACP_LANG="", LC_ALL="", LC_MESSAGES="", LANG="C.UTF-8")
         chinese, english = self.new(), self.new()
         busy = {"sessionId": chinese, "prompt": [{"type": "text", "text": "再来"}]}
         self.ask(chinese, "帮我看这个错误: File not found", during=lambda: self.write(id=77, method="session/prompt", params=busy))

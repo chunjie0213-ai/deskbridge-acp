@@ -22,7 +22,7 @@ import uuid
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 # Orca only starts a command called "gemini" when it reports a recent enough Gemini CLI version.
 # This value is reported only when the bridge is started through a link with that name.
 ORCA_COMPAT_VERSION = "0.68.0"
@@ -34,10 +34,10 @@ def setting(name, default):
 GEMINI_APP = Path("/Applications/Gemini.app")
 RUNNER = setting("GEMINI_APP_RUN_BIN", shutil.which("gemini-app-run") or str(Path.home() / ".local/bin/gemini-app-run"))
 TASKS = Path(setting("GEMINI_APP_RUN_STATE_DIR", "/tmp/gemini-app-run-state")) / "tasks"
-SESSIONS = Path(setting("GEMINI_APP_ACP_STATE_DIR", Path.home() / ".local/state/gemini-app-acp"))
-TIMEOUT_MIN = setting("GEMINI_APP_ACP_TIMEOUT_MIN", "60")
-POLL = float(setting("GEMINI_APP_ACP_POLL", "1"))
-BUSY_WAIT = float(setting("GEMINI_APP_ACP_BUSY_WAIT", "5"))
+SESSIONS = Path(setting("DESKBRIDGE_ACP_STATE_DIR", Path.home() / ".local/state/deskbridge-acp"))
+TIMEOUT_MIN = setting("DESKBRIDGE_ACP_TIMEOUT_MIN", "60")
+POLL = float(setting("DESKBRIDGE_ACP_POLL", "1"))
+BUSY_WAIT = float(setting("DESKBRIDGE_ACP_BUSY_WAIT", "5"))
 
 # Exit codes of gemini-app-run.
 NO_PERMISSION, NO_SLOT, CONVERSATION_UNAVAILABLE, STOPPED = 10, 13, 18, 130
@@ -107,7 +107,7 @@ CHINESE = {
 
 
 def pick_language():
-    names = ("GEMINI_APP_ACP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")
+    names = ("DESKBRIDGE_ACP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")
     return CHINESE if next((os.environ[n] for n in names if os.environ.get(n)), "").lower().startswith("zh") else ENGLISH
 
 
@@ -292,7 +292,7 @@ def prompt_text(blocks):
 
 def words_for(session, blocks):
     """Chinese for a user who writes Chinese. LANG cannot tell: macOS makes it C.UTF-8 when nothing else sets it."""
-    if os.environ.get("GEMINI_APP_ACP_LANG"):
+    if os.environ.get("DESKBRIDGE_ACP_LANG"):
         return TEXT
     typed = "".join(block["text"] for block in blocks if block.get("type") == "text")  # not the attached files
     if re.search("[\u3040-\u30ff]", typed):  # kana: Japanese uses Chinese characters as well
@@ -313,7 +313,7 @@ def visible(raw):
 
 def run(session, brief, conv_id, turn):
     """Run one task and stream result.md into the chat. Returns (exit code, shown text, stderr, task record)."""
-    with tempfile.TemporaryDirectory(prefix="gemini-app-acp-") as folder:
+    with tempfile.TemporaryDirectory(prefix="deskbridge-acp-") as folder:
         brief_path = Path(folder) / "brief.md"
         brief_path.write_text(brief, encoding="utf-8")
         command = [RUNNER, "--dir", session["cwd"], "--brief", str(brief_path), "--timeout", TIMEOUT_MIN]
@@ -397,7 +397,7 @@ def failure_reason(words, session, code, error, task):
 
 
 def prompt(request_id, session_id, text, turn):
-    call = {"toolCallId": f"gemini-app-{uuid.uuid4().hex[:8]}"}
+    call = {"toolCallId": f"task-{uuid.uuid4().hex[:8]}"}
     status, reply, words = "failed", {}, turn.words
     try:
         update(session_id, "tool_call", **call, title=words["working"], kind="other", status="in_progress")
@@ -445,7 +445,7 @@ def version():
 def initialize(_params):
     return {
         "protocolVersion": 1,
-        "agentInfo": {"name": "gemini-app-acp", "title": "Gemini App", "version": version()},
+        "agentInfo": {"name": "deskbridge-acp", "version": version()},
         "agentCapabilities": {"loadSession": True, "promptCapabilities": {"embeddedContext": True}},
         "authMethods": [],
     }
@@ -595,7 +595,7 @@ def doctor(folder):
 def main():
     if "--acp" in sys.argv[1:]:  # editors may add flags of the Gemini CLI, such as --approval-mode default
         return serve()
-    parser = argparse.ArgumentParser(prog="gemini-app-acp", description="Use the Gemini desktop app from any ACP editor.")
+    parser = argparse.ArgumentParser(prog="deskbridge-acp", description="Use the Gemini desktop app from any ACP editor.")
     parser.add_argument("command", nargs="?", choices=["doctor"], help="check the setup of this Mac")
     parser.add_argument("folder", nargs="?", default=os.getcwd(), help="project folder for doctor (default: current)")
     parser.add_argument("--acp", action="store_true", help="serve ACP on stdin and stdout (this is what editors run)")

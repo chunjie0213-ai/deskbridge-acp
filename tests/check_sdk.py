@@ -41,11 +41,11 @@ async def check(folder):
     runner.write_text(f"#!{sys.executable}\n{source}", encoding="utf-8")
     runner.chmod(0o755)
     env = {**os.environ, "GEMINI_APP_RUN_BIN": str(runner), "GEMINI_APP_RUN_STATE_DIR": str(state),
-           "GEMINI_APP_ACP_STATE_DIR": f"{folder}/sessions", "GEMINI_APP_ACP_POLL": "0.05"}
+           "DESKBRIDGE_ACP_STATE_DIR": f"{folder}/sessions", "DESKBRIDGE_ACP_POLL": "0.05"}
     editor = Editor()
-    async with acp.spawn_agent_process(editor, sys.executable, str(HERE.parent / "gemini_app_acp.py"), "--acp", env=env) as (agent, _):
+    async with acp.spawn_agent_process(editor, sys.executable, str(HERE.parent / "deskbridge_acp.py"), "--acp", env=env) as (agent, _):
         info = await agent.initialize(protocol_version=1)
-        assert info.agent_info.name == "gemini-app-acp" and info.agent_capabilities.load_session
+        assert info.agent_info.name == "deskbridge-acp" and info.agent_capabilities.load_session
         session = await agent.new_session(cwd=folder, mcp_servers=[])
         changed = await agent.set_config_option(config_id="model", session_id=session.session_id, value="Neon")
         assert changed.config_options[0].current_value == "Neon"

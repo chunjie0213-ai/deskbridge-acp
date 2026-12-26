@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests
-      - run: pip install . && gemini-app-acp --version
+      - run: pip install . && deskbridge-acp --version
 
   protocol:
     runs-on: ubuntu-latest
@@ -33,4 +33,4 @@ jobs:
           python-version: "3.13"
       - run: pip install agent-client-protocol==1.1.0 .
       - run: python tests/check_sdk.py
-      - run: gemini-app-acp --version
+      - run: deskbridge-acp --version

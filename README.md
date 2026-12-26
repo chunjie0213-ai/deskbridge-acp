@@ -1,6 +1,6 @@
-# gemini-app-acp
+# deskbridge-acp
 
-[![CI](https://github.com/chunjie0213-ai/gemini-app-acp/actions/workflows/ci.yml/badge.svg)](https://github.com/chunjie0213-ai/gemini-app-acp/actions/workflows/ci.yml)
+[![CI](https://github.com/chunjie0213-ai/deskbridge-acp/actions/workflows/ci.yml/badge.svg)](https://github.com/chunjie0213-ai/deskbridge-acp/actions/workflows/ci.yml)
 
 English | [简体中文](README.zh-CN.md)
 
@@ -9,7 +9,7 @@ Use the **Gemini desktop app** on your Mac as a coding agent inside your editor.
 Your editor talks to this small bridge over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). The bridge gives each message to the Gemini app as a Task and streams the answer back into the chat. It uses the app you are already signed in to: no API key, no cookies, no proxy.
 
 ```text
-Orca / Zed / JetBrains  ──ACP──▶  gemini-app-acp  ──▶  GeminiDock  ──▶  Gemini.app
+Orca / Zed / JetBrains  ──ACP──▶  deskbridge-acp  ──▶  GeminiDock  ──▶  Gemini.app
 ```
 
 ## What it does
@@ -37,22 +37,22 @@ One Python file, standard library only.
 3. Install the bridge with [uv](https://docs.astral.sh/uv/) or pipx:
 
    ```bash
-   uv tool install git+https://github.com/chunjie0213-ai/gemini-app-acp
+   uv tool install git+https://github.com/chunjie0213-ai/deskbridge-acp
    ```
 
-   To update it later, run `uv tool upgrade gemini-app-acp`.
+   To update it later, run `uv tool upgrade deskbridge-acp`.
 
 4. Check the setup. This sends nothing to Gemini:
 
    ```bash
-   gemini-app-acp doctor ~/path/to/your/project
+   deskbridge-acp doctor ~/path/to/your/project
    ```
 
    Every line should say `ok`. If one says `FAIL`, the line below it tells you how to fix it.
 
 ## Connect your editor
 
-Editors often do not see your shell's `PATH`, so use the full path that `which gemini-app-acp` prints.
+Editors often do not see your shell's `PATH`, so use the full path that `which deskbridge-acp` prints.
 
 ### Zed
 
@@ -61,9 +61,9 @@ In `settings.json`:
 ```json
 {
   "agent_servers": {
-    "Gemini App": {
+    "deskbridge-acp": {
       "type": "custom",
-      "command": "/Users/you/.local/bin/gemini-app-acp",
+      "command": "/Users/you/.local/bin/deskbridge-acp",
       "args": ["--acp"],
       "env": {}
     }
@@ -78,8 +78,8 @@ In `~/.jetbrains/acp.json`:
 ```json
 {
   "agent_servers": {
-    "Gemini App": {
-      "command": "/Users/you/.local/bin/gemini-app-acp",
+    "deskbridge-acp": {
+      "command": "/Users/you/.local/bin/deskbridge-acp",
       "args": ["--acp"],
       "env": {}
     }
@@ -92,7 +92,7 @@ In `~/.jetbrains/acp.json`:
 Orca looks for a command called `gemini`. If you do **not** use the Gemini CLI, link that name to the bridge:
 
 ```bash
-ln -s "$(which gemini-app-acp)" ~/.local/bin/gemini
+ln -s "$(which deskbridge-acp)" ~/.local/bin/gemini
 ```
 
 Then choose Gemini in a new chat. Under this name the bridge reports version 0.68.0, because Orca checks for a minimum Gemini CLI version. Remove the link before you install the real Gemini CLI.
@@ -103,13 +103,13 @@ Then choose Gemini in a new chat. Under this name the bridge reports version 0.6
 |---|---|
 | Orca | Used by the author |
 | Official ACP Python SDK | Checked in CI |
-| Zed, JetBrains | Set up from their documentation, not tested yet. [Tell me how it goes](https://github.com/chunjie0213-ai/gemini-app-acp/issues) |
+| Zed, JetBrains | Set up from their documentation, not tested yet. [Tell me how it goes](https://github.com/chunjie0213-ai/deskbridge-acp/issues) |
 
 ## Before you use it
 
 - **Gemini can run commands without asking you.** While a task runs, GeminiDock presses Allow on Gemini's "Run …?" prompts. The bridge asks Gemini to stay inside the project folder and not to commit, push, delete files or read secrets, but that is an instruction, not a sandbox. Use it on projects under version control, and not on code you do not trust.
 - **Every message leaves files in your project.** GeminiDock writes the task and the answer to `.gemini-task/` in the project folder. Add `.gemini-task/` to your `.gitignore` before the first message, or you may commit your chats.
-- Chats are also saved in `~/.local/state/gemini-app-acp`, readable only by you, and stay in the Gemini app like any other conversation. To remove a chat, delete it in all three places.
+- Chats are also saved in `~/.local/state/deskbridge-acp`, readable only by you, and stay in the Gemini app like any other conversation. To remove a chat, delete it in all three places.
 - The bridge itself makes no network requests. Your messages go to Google through the Gemini app, as if you had typed them there.
 - This is an unofficial project, not connected to Google. It automates an app that was not made for automation, so an app update can break it. Check that this use fits the terms of your Google plan.
 
@@ -117,7 +117,7 @@ Then choose Gemini in a new chat. Under this name the bridge reports version 0.6
 
 - No images. Gemini's Task mode has no reasoning effort setting either.
 - MCP servers from the editor are not passed on. Set them up in the Gemini app.
-- One task can run for 60 minutes. Change this with `GEMINI_APP_ACP_TIMEOUT_MIN`.
+- One task can run for 60 minutes. Change this with `DESKBRIDGE_ACP_TIMEOUT_MIN`.
 - The Mac must be unlocked while Gemini starts a task.
 - The first message of a chat starts slowly. With GeminiDock 1.4.5 and a long list of old Gemini conversations it took about 100 seconds before Gemini began. Follow-up messages took about 40 seconds.
 - Switching models needs a GeminiDock version that supports your app's language. With the app in English, GeminiDock 1.4.5 cannot switch yet ([fix proposed](https://github.com/hejingzhouai/geminidock/pull/23)). Chats work normally as long as you do not pick a model.
@@ -129,15 +129,15 @@ Set these as environment variables, for example in `env` in the editor's setting
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `GEMINI_APP_ACP_LANG` | Chinese if you write in Chinese, otherwise from `LANG` | Language of the bridge's own messages: `en` or `zh` |
-| `GEMINI_APP_ACP_TIMEOUT_MIN` | `60` | Longest time for one task, in minutes |
-| `GEMINI_APP_ACP_STATE_DIR` | `~/.local/state/gemini-app-acp` | Where chats are saved |
+| `DESKBRIDGE_ACP_LANG` | Chinese if you write in Chinese, otherwise from `LANG` | Language of the bridge's own messages: `en` or `zh` |
+| `DESKBRIDGE_ACP_TIMEOUT_MIN` | `60` | Longest time for one task, in minutes |
+| `DESKBRIDGE_ACP_STATE_DIR` | `~/.local/state/deskbridge-acp` | Where chats are saved |
 | `GEMINI_APP_RUN_BIN` | found automatically | Path to GeminiDock's `gemini-app-run` |
 
 ## Help and contributing
 
-Run `gemini-app-acp doctor` first, then [open an issue](https://github.com/chunjie0213-ai/gemini-app-acp/issues) with its output. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the tests, which need neither the Gemini app nor any quota.
+Run `deskbridge-acp doctor` first, then [open an issue](https://github.com/chunjie0213-ai/deskbridge-acp/issues) with its output. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the tests, which need neither the Gemini app nor any quota.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Gemini is a trademark of Google LLC.
