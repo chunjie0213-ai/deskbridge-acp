@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gemini-app-acp"
+description = "Use the Gemini desktop app on macOS as a coding agent in any ACP editor (Orca, Zed, JetBrains)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "Tan Chun Jie" }]
+keywords = ["acp", "agent-client-protocol", "gemini", "macos", "zed", "jetbrains", "orca"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Operating System :: MacOS",
+  "Programming Language :: Python :: 3",
+]
+dynamic = ["version"]
+
+[project.urls]
+Homepage = "https://github.com/chunjie0213-ai/gemini-app-acp"
+Issues = "https://github.com/chunjie0213-ai/gemini-app-acp/issues"
+Changelog = "https://github.com/chunjie0213-ai/gemini-app-acp/blob/main/CHANGELOG.md"
+
+[project.scripts]
+gemini-app-acp = "gemini_app_acp:main"
+
+[tool.setuptools]
+py-modules = ["gemini_app_acp"]
+
+[tool.setuptools.dynamic]
+version = { attr = "gemini_app_acp.__version__" }
